@@ -24,6 +24,11 @@ def specifications():
     return FileResponse(Path(__file__).parent / "static" / "specifications.html")
 
 
+@app.get("/entities", include_in_schema=False)
+def entities():
+    return FileResponse(Path(__file__).parent / "static" / "entities.html")
+
+
 class OperationCreate(BaseModel):
     operation_date: date
     amount: Decimal = Field(max_digits=14, decimal_places=2)
@@ -57,6 +62,25 @@ def init_db():
                 entity_type VARCHAR(80) NOT NULL,
                 entity_id BIGINT,
                 details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS counterparties (
+                id BIGSERIAL PRIMARY KEY,
+                name VARCHAR(250) NOT NULL,
+                inn VARCHAR(20) NOT NULL DEFAULT '',
+                contact VARCHAR(250) NOT NULL DEFAULT '',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS contracts (
+                id BIGSERIAL PRIMARY KEY,
+                counterparty_id BIGINT NOT NULL REFERENCES counterparties(id) ON DELETE CASCADE,
+                number VARCHAR(80) NOT NULL,
+                contract_date DATE NOT NULL,
+                status VARCHAR(30) NOT NULL DEFAULT 'Активен',
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
         """)
@@ -122,6 +146,53 @@ def summary():
         """).fetchone()
     income, expenses, count = row
     return {"income": income, "expenses": expenses, "balance": income - expenses, "count": count}
+
+
+class CounterpartyCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=250)
+    inn: str = Field(default="", max_length=20)
+    contact: str = Field(default="", max_length=250)
+
+
+class ContractCreate(BaseModel):
+    counterparty_id: int
+    number: str = Field(min_length=1, max_length=80)
+    contract_date: date
+
+
+@app.get("/api/counterparties")
+def list_counterparties():
+    with connection() as conn:
+        rows = conn.execute("""SELECT id, name, inn, contact, created_at FROM counterparties ORDER BY name""").fetchall()
+    return [dict(zip(("id", "name", "inn", "contact", "created_at"), row)) for row in rows]
+
+
+@app.post("/api/counterparties")
+def create_counterparty(payload: CounterpartyCreate):
+    with connection() as conn:
+        row = conn.execute("""INSERT INTO counterparties(name, inn, contact) VALUES (%s,%s,%s) RETURNING id""", (payload.name, payload.inn, payload.contact)).fetchone()
+    return {"id": row[0], "status": "created"}
+
+
+@app.delete("/api/counterparties/{counterparty_id}")
+def delete_counterparty(counterparty_id: int):
+    with connection() as conn:
+        conn.execute("DELETE FROM counterparties WHERE id=%s", (counterparty_id,))
+    return {"status": "deleted"}
+
+
+@app.get("/api/contracts")
+def list_contracts():
+    with connection() as conn:
+        rows = conn.execute("""SELECT c.id, c.counterparty_id, p.name, c.number, c.contract_date, c.status FROM contracts c JOIN counterparties p ON p.id=c.counterparty_id ORDER BY c.contract_date DESC""").fetchall()
+    return [dict(zip(("id", "counterparty_id", "counterparty", "number", "contract_date", "status"), row)) for row in rows]
+
+
+@app.post("/api/contracts")
+def create_contract(payload: ContractCreate):
+    with connection() as conn:
+        row = conn.execute("""INSERT INTO contracts(counterparty_id, number, contract_date) VALUES (%s,%s,%s) RETURNING id""", (payload.counterparty_id, payload.number, payload.contract_date)).fetchone()
+    return {"id": row[0], "status": "created"}
 
 
 @app.post("/api/operations/import-csv")
