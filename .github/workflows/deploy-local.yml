@@ -18,7 +18,7 @@ jobs:
             echo POSTGRES_PASSWORD is not set for the Runner process
             exit /b 1
           )
-          docker compose down
+          docker compose down -v
           docker compose up -d --build
       - name: Check API
         shell: cmd
