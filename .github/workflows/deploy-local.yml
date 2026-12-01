@@ -12,17 +12,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Rebuild and restart application
-        shell: powershell
+        shell: cmd
         run: |
-          $dbPassword = [Environment]::GetEnvironmentVariable("POSTGRES_PASSWORD", "User")
-          if ([string]::IsNullOrWhiteSpace($dbPassword)) {
-            throw "На компьютере runner не задана переменная POSTGRES_PASSWORD"
-          }
-          $env:POSTGRES_PASSWORD = $dbPassword
+          if "%POSTGRES_PASSWORD%"=="" (
+            echo POSTGRES_PASSWORD is not set for the Runner process
+            exit /b 1
+          )
           docker compose down
           docker compose up -d --build
       - name: Check API
-        shell: powershell
+        shell: cmd
         run: |
-          Start-Sleep -Seconds 10
-          Invoke-WebRequest http://localhost:8000/health -UseBasicParsing
+          timeout /t 10 /nobreak >nul
+          curl --fail http://localhost:8000/health
