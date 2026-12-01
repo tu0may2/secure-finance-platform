@@ -23,5 +23,14 @@ jobs:
       - name: Check API
         shell: cmd
         run: |
-          timeout /t 10 /nobreak >nul
-          curl --fail http://localhost:8000/health
+          for /L %%i in (1,1,30) do (
+            curl --fail --silent http://localhost:8000/health >nul
+            if not errorlevel 1 (
+              echo API is ready
+              exit /b 0
+            )
+            ping -n 3 127.0.0.1 >nul
+          )
+          echo API did not become ready
+          docker compose logs
+          exit /b 1
