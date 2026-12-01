@@ -1,0 +1,28 @@
+name: Deploy on local computer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Rebuild and restart application
+        shell: powershell
+        run: |
+          $dbPassword = [Environment]::GetEnvironmentVariable("POSTGRES_PASSWORD", "User")
+          if ([string]::IsNullOrWhiteSpace($dbPassword)) {
+            throw "На компьютере runner не задана переменная POSTGRES_PASSWORD"
+          }
+          $env:POSTGRES_PASSWORD = $dbPassword
+          docker compose down
+          docker compose up -d --build
+      - name: Check API
+        shell: powershell
+        run: |
+          Start-Sleep -Seconds 10
+          Invoke-WebRequest http://localhost:8000/health -UseBasicParsing
