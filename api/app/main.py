@@ -134,6 +134,13 @@ def list_operations(limit: int = 100):
     return [dict(zip(("id", "operation_date", "amount", "operation_type", "category", "description", "source", "created_at"), row)) for row in rows]
 
 
+@app.delete("/api/operations/{operation_id}")
+def delete_operation(operation_id: int):
+    with connection() as conn:
+        conn.execute("DELETE FROM operations WHERE id=%s", (operation_id,))
+    return {"status": "deleted"}
+
+
 @app.get("/api/summary")
 def summary():
     with connection() as conn:
