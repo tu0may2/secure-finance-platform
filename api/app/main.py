@@ -24,6 +24,11 @@ def specifications():
     return FileResponse(Path(__file__).parent / "static" / "specifications.html")
 
 
+@app.get("/operations", include_in_schema=False)
+def operations_page():
+    return FileResponse(FRONTEND)
+
+
 @app.get("/entities", include_in_schema=False)
 def entities():
     return FileResponse(Path(__file__).parent / "static" / "entities.html")
