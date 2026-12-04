@@ -37,6 +37,10 @@ class OperationCreate(BaseModel):
     description: str = Field(default="", max_length=500)
 
 
+class OperationUpdate(OperationCreate):
+    pass
+
+
 def connection():
     return psycopg.connect(DATABASE_URL)
 
